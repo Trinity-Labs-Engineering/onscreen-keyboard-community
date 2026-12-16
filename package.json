@@ -1,0 +1,17 @@
+{
+  "name": "@artemis-os/on-screen-keyboard",
+  "version": "1.0.0",
+  "license": "GPL-2.0-or-later",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "COPYING",
+    "src"
+  ],
+  "peerDependencies": {
+    "react": ">=18.0.0"
+  }
+}
