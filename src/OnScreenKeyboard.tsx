@@ -1,3 +1,4 @@
+import { loadKeyboardLayout, type KeyboardLayout } from './layout';
 import {
   type AnimationEvent as ReactAnimationEvent,
   type CSSProperties,
@@ -502,7 +503,7 @@ const keyboardLocales: Record<string, KeyboardLocale> = {
   },
 };
 
-function keyboardRows(keyboardLayer: KeyboardLayer, shiftArmed: boolean, capsLock: boolean, decimal: boolean, locale?: KeyboardLocale): KeyboardButton[][] {
+function keyboardRows(keyboardLayer: KeyboardLayer, shiftArmed: boolean, capsLock: boolean, decimal: boolean, locale?: KeyboardLocale, layout: KeyboardLayout = 'automatic'): KeyboardButton[][] {
   const shiftActive = shiftArmed || capsLock;
   const alphaButton = (letter: string) => {
     const key = shiftActive ? (letter === 'ß' ? 'ẞ' : letter.toUpperCase()) : letter;
@@ -567,7 +568,14 @@ function keyboardRows(keyboardLayer: KeyboardLayer, shiftArmed: boolean, capsLoc
     ];
   }
 
-  const [top, middle, bottom] = locale?.alphaRows ?? ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+  const layouts: Record<Exclude<KeyboardLayout, 'automatic'>, readonly [string, string, string]> = {
+    qwerty: ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'],
+    azerty: ['azertyuiop', 'qsdfghjkl', 'mwxcvbn'],
+    dvorak: ['pyfgcrlaoe', 'uidhtnsqj', 'kxbmwvz'],
+    alphabetical: ['abcdefghij', 'klmnopqrs', 'tuvwxyz'],
+  };
+  const [top, middle, bottom] = (layout === 'automatic' || keyboardLayer === 'accent')
+    ? locale?.alphaRows ?? layouts.qwerty : layouts[layout];
   const [firstRow, secondRow] = keyboardLayer === 'accent' && locale ? locale.accentRows : [top, middle];
   const sideSpan = secondRow.length === 10 ? 2 : 3;
   return [
@@ -595,6 +603,14 @@ function keyboardRows(keyboardLayer: KeyboardLayer, shiftArmed: boolean, capsLoc
 }
 
 export function OnScreenKeyboard({ squareOverlay = false }: { squareOverlay?: boolean } = {}) {
+  const [layout, setLayout] = useState<KeyboardLayout>('automatic');
+  useEffect(() => {
+    const refresh = () => { void loadKeyboardLayout().then(setLayout); };
+    refresh();
+    window.addEventListener('focus', refresh);
+    window.addEventListener('artemis-keyboard-layout-change', refresh);
+    return () => { window.removeEventListener('focus', refresh); window.removeEventListener('artemis-keyboard-layout-change', refresh); };
+  }, []);
   const [activeElement, setActiveElement] = useState<EditableElement | null>(null);
   const [visible, setVisible] = useState(false);
   const [shiftArmed, setShiftArmed] = useState(true);
@@ -767,8 +783,8 @@ export function OnScreenKeyboard({ squareOverlay = false }: { squareOverlay?: bo
 
   const decimal = activeElement?.dataset.oskDecimal === 'true' || activeElement?.inputMode === 'decimal';
   const locale = keyboardLocales[document.documentElement.lang];
-  const rows = useMemo(() => keyboardRows(keyboardLayer, shiftArmed || capsLock, capsLock, decimal, locale),
-    [keyboardLayer, shiftArmed, capsLock, decimal, locale]);
+  const rows = useMemo(() => keyboardRows(keyboardLayer, shiftArmed || capsLock, capsLock, decimal, locale, layout),
+    [keyboardLayer, shiftArmed, capsLock, decimal, locale, layout]);
 
   const hideKeyboard = (force = false) => {
     if (!force && keepsKeyboardVisible(activeElementRef.current)) {
